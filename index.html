@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Weather HTPC</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    background: radial-gradient(circle at top right, #1e3c72, #0f172a 75%);
+    color: #f8fafc;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 4vh 5vw;
+    overflow: hidden;
+    user-select: none;
+  }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; }
+  .city { font-size: 4.5vh; font-weight: 700; letter-spacing: 0.5px; }
+  .subtitle { font-size: 2.2vh; color: #94a3b8; margin-top: 0.5vh; }
+  .clock { font-size: 4.5vh; font-weight: 300; color: #e2e8f0; text-align: right; }
+  .date { font-size: 2.2vh; color: #94a3b8; text-align: right; }
+
+  .current-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 24px;
+    padding: 4vh 5vw;
+  }
+  .main-temp-group { display: flex; align-items: center; gap: 3vw; }
+  .weather-icon { font-size: 13vh; line-height: 1; }
+  .temp { font-size: 14vh; font-weight: 700; line-height: 1; }
+  .desc { font-size: 3.5vh; font-weight: 500; color: #e2e8f0; margin-top: 1vh; }
+
+  .details {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2.5vh 4vw;
+    font-size: 2.5vh;
+  }
+  .detail-item span { display: block; font-size: 1.9vh; color: #94a3b8; }
+  .detail-item strong { font-size: 3vh; font-weight: 600; }
+
+  .forecast {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2vw;
+  }
+  .day-card {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    padding: 2.5vh 1.5vw;
+    text-align: center;
+  }
+  .day-name { font-size: 2.5vh; font-weight: 600; color: #cbd5e1; text-transform: capitalize; }
+  .day-icon { font-size: 6vh; margin: 1.5vh 0; }
+  .day-temps { font-size: 2.8vh; font-weight: 700; }
+  .day-temps .min { color: #94a3b8; font-weight: 400; margin-left: 0.8vw; }
+  .day-desc { font-size: 1.9vh; color: #94a3b8; margin-top: 1vh; }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <div>
+      <div class="city" id="city">Warszawa</div>
+      <div class="subtitle" id="status">...</div>
+    </div>
+    <div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date">---</div>
+    </div>
+  </div>
+
+  <div class="current-box">
+    <div class="main-temp-group">
+      <div class="weather-icon" id="cur-icon">⛅</div>
+      <div>
+        <div class="temp" id="cur-temp">--°</div>
+        <div class="desc" id="cur-desc">---</div>
+      </div>
+    </div>
+    <div class="details">
+      <div class="detail-item"><span id="lbl-apparent">Odczuwalna</span><strong id="cur-apparent">--°</strong></div>
+      <div class="detail-item"><span id="lbl-wind">Wiatr</span><strong id="cur-wind">-- km/h</strong></div>
+      <div class="detail-item"><span id="lbl-humidity">Wilgotność</span><strong id="cur-humidity">--%</strong></div>
+      <div class="detail-item"><span id="lbl-pressure">Ciśnienie</span><strong id="cur-pressure">-- hPa</strong></div>
+    </div>
+  </div>
+
+  <div class="forecast" id="forecast"></div>
+
+<script>
+const isPL = (navigator.language || 'en').toLowerCase().startsWith('pl');
+const LOCALE = isPL ? 'pl-PL' : 'en-GB';
+
+const UI = isPL ? {
+  detecting: 'Wykrywanie lokalizacji...',
+  loading: 'Pobieranie danych pogodowych...',
+  updated: 'Aktualizacja: ',
+  error: 'Błąd połączenia z serwerem pogody.',
+  apparent: 'Odczuwalna', wind: 'Wiatr', humidity: 'Wilgotność', pressure: 'Ciśnienie',
+  fallbackDesc: 'Zmienna pogoda'
+} : {
+  detecting: 'Detecting location...',
+  loading: 'Loading weather data...',
+  updated: 'Updated: ',
+  error: 'Weather server connection error.',
+  apparent: 'Feels like', wind: 'Wind', humidity: 'Humidity', pressure: 'Pressure',
+  fallbackDesc: 'Variable weather'
+};
+
+document.getElementById('city').textContent = UI.detecting;
+document.getElementById('status').textContent = UI.loading;
+document.getElementById('lbl-apparent').textContent = UI.apparent;
+document.getElementById('lbl-wind').textContent = UI.wind;
+document.getElementById('lbl-humidity').textContent = UI.humidity;
+document.getElementById('lbl-pressure').textContent = UI.pressure;
+
+const WMO = {
+  0: [isPL ? 'Bezchmurnie' : 'Clear sky', '☀️'],
+  1: [isPL ? 'Przeważnie słonecznie' : 'Mainly clear', '🌤️'],
+  2: [isPL ? 'Częściowe zachmurzenie' : 'Partly cloudy', '⛅'],
+  3: [isPL ? 'Pochmurno' : 'Overcast', '☁️'],
+  45: [isPL ? 'Mgła' : 'Fog', '🌫️'],
+  48: [isPL ? 'Mgła osadzająca szadź' : 'Rime fog', '🌫️'],
+  51: [isPL ? 'Lekka mżawka' : 'Light drizzle', '🌦️'],
+  53: [isPL ? 'Umiarkowana mżawka' : 'Moderate drizzle', '🌦️'],
+  55: [isPL ? 'Gęsta mżawka' : 'Dense drizzle', '🌧️'],
+  61: [isPL ? 'Słaby deszcz' : 'Slight rain', '🌦️'],
+  63: [isPL ? 'Umiarkowany deszcz' : 'Moderate rain', '🌧️'],
+  65: [isPL ? 'Silny deszcz' : 'Heavy rain', '🌧️'],
+  71: [isPL ? 'Słaby śnieg' : 'Slight snow', '🌨️'],
+  73: [isPL ? 'Umiarkowany śnieg' : 'Moderate snow', '❄️'],
+  75: [isPL ? 'Intensywny śnieg' : 'Heavy snow', '❄️'],
+  77: [isPL ? 'Ziarna śnieżne' : 'Snow grains', '❄️'],
+  80: [isPL ? 'Przelotny deszcz' : 'Slight rain showers', '🌦️'],
+  81: [isPL ? 'Przelotne opady' : 'Moderate rain showers', '🌧️'],
+  82: [isPL ? 'Ulewny deszcz' : 'Violent rain showers', '⛈️'],
+  85: [isPL ? 'Przelotny śnieg' : 'Slight snow showers', '🌨️'],
+  86: [isPL ? 'Śnieżyca' : 'Heavy snow showers', '❄️'],
+  95: [isPL ? 'Burza' : 'Thunderstorm', '⛈️'],
+  96: [isPL ? 'Burza z gradem' : 'Thunderstorm with hail', '⛈️'],
+  99: [isPL ? 'Silna burza z gradem' : 'Heavy thunderstorm', '⛈️']
+};
+
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+  document.getElementById('date').textContent = now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+async function getLocation() {
+  const params = new URLSearchParams(window.location.search);
+  const manualCity = params.get('city');
+  if (manualCity) {
+    try {
+      const gRes = await fetch('https://open-meteo.com' + encodeURIComponent(manualCity) + '&count=1&language=' + (isPL ? 'pl' : 'en'));
+      const gData = await gRes.json();
+      if (gData && gData.results && gData.results.length > 0) {
+        const first = gData.results.shift();
+        return { lat: first.latitude, lon: first.longitude, city: first.name };
+      }
+    } catch (e) {}
+  }
+
+  try {
+    const r1 = await fetch('https://ipapi.co');
+    const d1 = await r1.json();
+    if (d1 && d1.latitude && d1.longitude) {
+      return { lat: d1.latitude, lon: d1.longitude, city: d1.city || d1.region || (isPL ? 'Warszawa' : 'Warsaw') };
+    }
+  } catch (e) {}
+
+  try {
+    const r2 = await fetch('https://ipwho.is');
+    const d2 = await r2.json();
+    if (d2 && d2.success) {
+      return { lat: d2.latitude, lon: d2.longitude, city: d2.city || (isPL ? 'Warszawa' : 'Warsaw') };
+    }
+  } catch (e) {}
+
+  return { lat: 52.2297, lon: 21.0122, city: isPL ? 'Warszawa' : 'Warsaw' };
+}
+
+async function loadWeather() {
+  try {
+    const loc = await getLocation();
+    document.getElementById('city').textContent = loc.city;
+
+    const url = 'https://open-meteo.com' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=6';
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+
+    const cur = data.current;
+    const [desc, icon] = WMO[cur.weather_code] || [UI.fallbackDesc, '⛅'];
+
+    document.getElementById('cur-icon').textContent = icon;
+    document.getElementById('cur-temp').textContent = Math.round(cur.temperature_2m) + '°';
+    document.getElementById('cur-desc').textContent = desc;
+    document.getElementById('cur-apparent').textContent = Math.round(cur.apparent_temperature) + '°';
+    document.getElementById('cur-wind').textContent = Math.round(cur.wind_speed_10m) + ' km/h';
+    document.getElementById('cur-humidity').textContent = cur.relative_humidity_2m + '%';
+    document.getElementById('cur-pressure').textContent = Math.round(cur.surface_pressure) + ' hPa';
+    document.getElementById('status').textContent = UI.updated + new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+
+    const forecastEl = document.getElementById('forecast');
+    forecastEl.innerHTML = '';
+    const daily = data.daily;
+    for (let i = 1; i <= 5; i++) {
+      const dateObj = new Date(daily.time.slice(i, i + 1).pop() + 'T12:00:00');
+      const dayName = dateObj.toLocaleDateString(LOCALE, { weekday: 'long' });
+      const wCode = daily.weather_code.slice(i, i + 1).pop();
+      const [dDesc, dIcon] = WMO[wCode] || [UI.fallbackDesc, '⛅'];
+      const maxT = Math.round(daily.temperature_2m_max.slice(i, i + 1).pop());
+      const minT = Math.round(daily.temperature_2m_min.slice(i, i + 1).pop());
+
+      const card = document.createElement('div');
+      card.className = 'day-card';
+      card.innerHTML =
+        '<div class="day-name">' + dayName + '</div>' +
+        '<div class="day-icon">' + dIcon + '</div>' +
+        '<div class="day-temps">' + maxT + '° <span class="min">' + minT + '°</span></div>' +
+        '<div class="day-desc">' + dDesc + '</div>';
+      forecastEl.appendChild(card);
+    }
+  } catch (err) {
+    document.getElementById('status').textContent = UI.error + ' (' + err.message + ')';
+  }
+}
+loadWeather();
+</script>
+</body>
+</html>
