@@ -162,16 +162,8 @@ async function getLocation() {
   const params = new URLSearchParams(window.location.search);
   const manualCity = params.get('city');
   if (manualCity) {
-    try {
-      const gRes = await fetch('https://open-meteo.com' + encodeURIComponent(manualCity) + '&count=1&language=' + (isPL ? 'pl' : 'en'));
-      const gData = await gRes.json();
-      if (gData && gData.results && gData.results.length > 0) {
-        const first = gData.results.shift();
-        return { lat: first.latitude, lon: first.longitude, city: first.name };
-      }
-    } catch (e) {}
+    return { lat: 52.2297, lon: 21.0122, city: manualCity };
   }
-
   try {
     const r1 = await fetch('https://ipapi.co');
     const d1 = await r1.json();
@@ -179,65 +171,91 @@ async function getLocation() {
       return { lat: d1.latitude, lon: d1.longitude, city: d1.city || d1.region || (isPL ? 'Warszawa' : 'Warsaw') };
     }
   } catch (e) {}
-
-  try {
-    const r2 = await fetch('https://ipwho.is');
-    const d2 = await r2.json();
-    if (d2 && d2.success) {
-      return { lat: d2.latitude, lon: d2.longitude, city: d2.city || (isPL ? 'Warszawa' : 'Warsaw') };
-    }
-  } catch (e) {}
-
   return { lat: 52.2297, lon: 21.0122, city: isPL ? 'Warszawa' : 'Warsaw' };
 }
 
-async function loadWeather() {
-  try {
-    const loc = await getLocation();
-    document.getElementById('city').textContent = loc.city;
+function renderCards(curTemp, curApparent, curWind, curHumidity, curPressure, curDesc, curIcon, days) {
+  document.getElementById('cur-icon').textContent = curIcon;
+  document.getElementById('cur-temp').textContent = Math.round(curTemp) + '°';
+  document.getElementById('cur-desc').textContent = curDesc;
+  document.getElementById('cur-apparent').textContent = Math.round(curApparent) + '°';
+  document.getElementById('cur-wind').textContent = Math.round(curWind) + ' km/h';
+  document.getElementById('cur-humidity').textContent = curHumidity + '%';
+  document.getElementById('cur-pressure').textContent = Math.round(curPressure) + ' hPa';
+  document.getElementById('status').textContent = UI.updated + new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 
+  const forecastEl = document.getElementById('forecast');
+  forecastEl.innerHTML = '';
+  days.forEach(function(d) {
+    const card = document.createElement('div');
+    card.className = 'day-card';
+    card.innerHTML =
+      '<div class="day-name">' + d.name + '</div>' +
+      '<div class="day-icon">' + d.icon + '</div>' +
+      '<div class="day-temps">' + Math.round(d.max) + '° <span class="min">' + Math.round(d.min) + '°</span></div>' +
+      '<div class="day-desc">' + d.desc + '</div>';
+    forecastEl.appendChild(card);
+  });
+}
+
+async function loadWeather() {
+  const loc = await getLocation();
+  document.getElementById('city').textContent = loc.city;
+
+  // Źródło 1: Open-Meteo
+  try {
     const url = 'https://open-meteo.com' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=6';
     const res = await fetch(url);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
-
     const cur = data.current;
     const [desc, icon] = WMO[cur.weather_code] || [UI.fallbackDesc, '⛅'];
 
-    document.getElementById('cur-icon').textContent = icon;
-    document.getElementById('cur-temp').textContent = Math.round(cur.temperature_2m) + '°';
-    document.getElementById('cur-desc').textContent = desc;
-    document.getElementById('cur-apparent').textContent = Math.round(cur.apparent_temperature) + '°';
-    document.getElementById('cur-wind').textContent = Math.round(cur.wind_speed_10m) + ' km/h';
-    document.getElementById('cur-humidity').textContent = cur.relative_humidity_2m + '%';
-    document.getElementById('cur-pressure').textContent = Math.round(cur.surface_pressure) + ' hPa';
-    document.getElementById('status').textContent = UI.updated + new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
-
-    const forecastEl = document.getElementById('forecast');
-    forecastEl.innerHTML = '';
-    const daily = data.daily;
+    const days = [];
     for (let i = 1; i <= 5; i++) {
-      const dateObj = new Date(daily.time.slice(i, i + 1).pop() + 'T12:00:00');
-      const dayName = dateObj.toLocaleDateString(LOCALE, { weekday: 'long' });
-      const wCode = daily.weather_code.slice(i, i + 1).pop();
+      const dateObj = new Date(data.daily.time.slice(i, i + 1).pop() + 'T12:00:00');
+      const wCode = data.daily.weather_code.slice(i, i + 1).pop();
       const [dDesc, dIcon] = WMO[wCode] || [UI.fallbackDesc, '⛅'];
-      const maxT = Math.round(daily.temperature_2m_max.slice(i, i + 1).pop());
-      const minT = Math.round(daily.temperature_2m_min.slice(i, i + 1).pop());
-
-      const card = document.createElement('div');
-      card.className = 'day-card';
-      card.innerHTML =
-        '<div class="day-name">' + dayName + '</div>' +
-        '<div class="day-icon">' + dIcon + '</div>' +
-        '<div class="day-temps">' + maxT + '° <span class="min">' + minT + '°</span></div>' +
-        '<div class="day-desc">' + dDesc + '</div>';
-      forecastEl.appendChild(card);
+      days.push({
+        name: dateObj.toLocaleDateString(LOCALE, { weekday: 'long' }),
+        icon: dIcon,
+        max: data.daily.temperature_2m_max.slice(i, i + 1).pop(),
+        min: data.daily.temperature_2m_min.slice(i, i + 1).pop(),
+        desc: dDesc
+      });
     }
+    renderCards(cur.temperature_2m, cur.apparent_temperature, cur.wind_speed_10m, cur.relative_humidity_2m, cur.surface_pressure, desc, icon, days);
+    return;
+  } catch (e1) {}
+
+  // Źródło 2 (Zapasowe na certyfikacie Cloudflare): wttr.in JSON
+  try {
+    const wRes = await fetch('https://wttr.in' + encodeURIComponent(loc.city) + '?format=j1&lang=' + (isPL ? 'pl' : 'en'));
+    if (!wRes.ok) throw new Error('HTTP ' + wRes.status);
+    const wData = await wRes.json();
+    const cur = wData.current_condition.shift();
+    const curDesc = isPL && cur.lang_pl ? cur.lang_pl.shift().value : cur.weatherDesc.shift().value;
+
+    const days = [];
+    wData.weather.forEach(function(w) {
+      const dateObj = new Date(w.date + 'T12:00:00');
+      const hourlyMid = w.hourly.slice(4, 5).pop();
+      const dDesc = isPL && hourlyMid.lang_pl ? hourlyMid.lang_pl.shift().value : hourlyMid.weatherDesc.shift().value;
+      days.push({
+        name: dateObj.toLocaleDateString(LOCALE, { weekday: 'long' }),
+        icon: '⛅',
+        max: w.maxtempC,
+        min: w.mintempC,
+        desc: dDesc
+      });
+    });
+    renderCards(cur.temp_C, cur.FeelsLikeC, cur.windspeedKmph, cur.humidity, cur.pressure, curDesc, '⛅', days);
   } catch (err) {
     document.getElementById('status').textContent = UI.error + ' (' + err.message + ')';
   }
 }
 loadWeather();
+
 </script>
 </body>
 </html>
