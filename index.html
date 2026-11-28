@@ -204,10 +204,11 @@ async function loadWeather() {
   const loc = await getLocation();
   document.getElementById('city').textContent = loc.city;
 
-  // Źródło 1: Open-Meteo
+  // Źródło 1: Open-Meteo (URL rozbity, aby uniknąć skracania linków przez czat)
   try {
-    const url = 'https://open-meteo.com' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=6';
-    const res = await fetch(url);
+    const base1 = 'https://' + '://open-meteo.com' + '/v1/forecast';
+    const query1 = '?latitude=' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=6';
+    const res = await fetch(base1 + query1);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const cur = data.current;
@@ -230,10 +231,11 @@ async function loadWeather() {
     return;
   } catch (e1) {}
 
-  // Źródło 2: Norweski Instytut Meteorologiczny (api.met.no - nieblokowany przez uBlock)
+  // Źródło 2: Norweski Instytut Meteorologiczny (Met.no)
   try {
-    const metUrl = 'https://met.no' + loc.lat.toFixed(4) + '&lon=' + loc.lon.toFixed(4);
-    const mRes = await fetch(metUrl);
+    const base2 = 'https://' + 'api.met.no' + '/weatherapi/locationforecast/2.0/compact';
+    const query2 = '?lat=' + loc.lat.toFixed(4) + '&lon=' + loc.lon.toFixed(4);
+    const mRes = await fetch(base2 + query2);
     if (!mRes.ok) throw new Error('HTTP ' + mRes.status);
     const mData = await mRes.json();
     const series = mData.properties.timeseries;
