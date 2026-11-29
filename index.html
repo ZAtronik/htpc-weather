@@ -205,7 +205,7 @@ function renderCards(curTemp, curApparent, curWind, curHumidity, curPressure, cu
   document.getElementById('cur-desc').textContent = curDesc;
   document.getElementById('cur-apparent').textContent = Math.round(curApparent) + '°';
   document.getElementById('cur-wind').textContent = Math.round(curWind) + ' km/h';
-  document.getElementById('cur-humidity').textContent = curHumidity + '%';
+  document.getElementById('cur-humidity').textContent = Math.round(curHumidity) + '%';
   document.getElementById('cur-pressure').textContent = Math.round(curPressure) + ' hPa';
   document.getElementById('status').textContent = UI.updated + new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 
@@ -224,10 +224,36 @@ function renderCards(curTemp, curApparent, curWind, curHumidity, curPressure, cu
 }
 
 async function loadWeather() {
+function parseMetSymbol(code) {
+  if (!code) return [UI.fallbackDesc, '⛅'];
+  const base = code.split('_').shift();
+  const map = {
+    'clearsky': [isPL ? 'Bezchmurnie' : 'Clear sky', '☀️'],
+    'fair': [isPL ? 'Przeważnie słonecznie' : 'Fair', '🌤️'],
+    'partlycloudy': [isPL ? 'Częściowe zachmurzenie' : 'Partly cloudy', '⛅'],
+    'cloudy': [isPL ? 'Pochmurno' : 'Cloudy', '☁️'],
+    'fog': [isPL ? 'Mgła' : 'Fog', '🌫️'],
+    'lightrain': [isPL ? 'Słaby deszcz' : 'Light rain', '🌦️'],
+    'rain': [isPL ? 'Deszcz' : 'Rain', '🌧️'],
+    'heavyrain': [isPL ? 'Silny deszcz' : 'Heavy rain', '🌧️'],
+    'lightrainshowers': [isPL ? 'Przelotny deszcz' : 'Light rain showers', '🌦️'],
+    'rainshowers': [isPL ? 'Przelotne opady' : 'Rain showers', '🌦️'],
+    'lightsleet': [isPL ? 'Deszcz ze śniegiem' : 'Light sleet', '🌨️'],
+    'sleet': [isPL ? 'Deszcz ze śniegiem' : 'Sleet', '🌨️'],
+    'lightsnow': [isPL ? 'Słaby śnieg' : 'Light snow', '🌨️'],
+    'snow': [isPL ? 'Śnieg' : 'Snow', '❄️'],
+    'heavysnow': [isPL ? 'Intensywny śnieg' : 'Heavy snow', '❄️'],
+    'snowshowers': [isPL ? 'Przelotny śnieg' : 'Snow showers', '🌨️']
+  };
+  if (base.indexOf('thunder') !== -1) return [isPL ? 'Burza' : 'Thunderstorm', '⛈️'];
+  return map[base] || [UI.fallbackDesc, '⛅'];
+}
+
+async function loadWeather() {
   const loc = await getLocation();
   document.getElementById('city').textContent = loc.city;
 
-  // Źródło 1: Open-Meteo (URL rozbity, aby uniknąć skracania linków przez czat)
+  // Źródło 1: Open-Meteo
   try {
     const base1 = 'https://' + '://open-meteo.com' + '/v1/forecast';
     const query1 = '?latitude=' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=6';
@@ -254,7 +280,7 @@ async function loadWeather() {
     return;
   } catch (e1) {}
 
-  // Źródło 2: Norweski Instytut Meteorologiczny (Met.no)
+  // Źródło 2: Norweski Instytut Meteorologiczny (Met.no z pełnymi ikonami i opisami)
   try {
     const base2 = 'https://' + 'api.met.no' + '/weatherapi/locationforecast/2.0/compact';
     const query2 = '?lat=' + loc.lat.toFixed(4) + '&lon=' + loc.lon.toFixed(4);
@@ -262,26 +288,32 @@ async function loadWeather() {
     if (!mRes.ok) throw new Error('HTTP ' + mRes.status);
     const mData = await mRes.json();
     const series = mData.properties.timeseries;
-    const nowDetails = series.slice(0, 1).pop().data.instant.details;
+    const firstItem = series.slice(0, 1).pop();
+    const nowDetails = firstItem.data.instant.details;
+    const nowSym = firstItem.data.next_1_hours ? firstItem.data.next_1_hours.summary.symbol_code : '';
+    const [nowDesc, nowIcon] = parseMetSymbol(nowSym);
 
     const daysMap = {};
     series.forEach(function(item) {
       const dayKey = item.time.slice(0, 10);
       const t = item.data.instant.details.air_temperature;
-      if (!daysMap[dayKey]) daysMap[dayKey] = { min: t, max: t };
+      const sym = item.data.next_6_hours ? item.data.next_6_hours.summary.symbol_code : (item.data.next_1_hours ? item.data.next_1_hours.summary.symbol_code : '');
+      if (!daysMap[dayKey]) daysMap[dayKey] = { min: t, max: t, sym: sym };
       if (t < daysMap[dayKey].min) daysMap[dayKey].min = t;
       if (t > daysMap[dayKey].max) daysMap[dayKey].max = t;
+      if (item.time.indexOf('T12:') !== -1 && sym) daysMap[dayKey].sym = sym;
     });
 
     const dayKeys = Object.keys(daysMap).slice(1, 6);
     const days = dayKeys.map(function(k) {
       const dt = new Date(k + 'T12:00:00');
+      const [dDesc, dIcon] = parseMetSymbol(daysMap[k].sym);
       return {
         name: dt.toLocaleDateString(LOCALE, { weekday: 'long' }),
-        icon: '⛅',
+        icon: dIcon,
         max: daysMap[k].max,
         min: daysMap[k].min,
-        desc: UI.fallbackDesc
+        desc: dDesc
       };
     });
 
@@ -291,8 +323,8 @@ async function loadWeather() {
       nowDetails.wind_speed * 3.6,
       nowDetails.relative_humidity,
       nowDetails.air_pressure_at_sea_level,
-      UI.fallbackDesc,
-      '⛅',
+      nowDesc,
+      nowIcon,
       days
     );
   } catch (err) {
