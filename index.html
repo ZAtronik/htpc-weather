@@ -69,7 +69,7 @@
 
   <div class="header">
     <div>
-      <div class="city" id="city">Warszawa</div>
+      <div class="city" id="city">...</div>
       <div class="subtitle" id="status">...</div>
     </div>
     <div>
@@ -150,6 +150,31 @@ const WMO = {
   99: [isPL ? 'Silna burza z gradem' : 'Heavy thunderstorm', '⛈️']
 };
 
+function parseMetSymbol(code) {
+  if (!code) return [UI.fallbackDesc, '⛅'];
+  const base = code.split('_').shift();
+  const map = {
+    'clearsky': [isPL ? 'Bezchmurnie' : 'Clear sky', '☀️'],
+    'fair': [isPL ? 'Przeważnie słonecznie' : 'Fair', '🌤️'],
+    'partlycloudy': [isPL ? 'Częściowe zachmurzenie' : 'Partly cloudy', '⛅'],
+    'cloudy': [isPL ? 'Pochmurno' : 'Cloudy', '☁️'],
+    'fog': [isPL ? 'Mgła' : 'Fog', '🌫️'],
+    'lightrain': [isPL ? 'Słaby deszcz' : 'Light rain', '🌦️'],
+    'rain': [isPL ? 'Deszcz' : 'Rain', '🌧️'],
+    'heavyrain': [isPL ? 'Silny deszcz' : 'Heavy rain', '🌧️'],
+    'lightrainshowers': [isPL ? 'Przelotny deszcz' : 'Light rain showers', '🌦️'],
+    'rainshowers': [isPL ? 'Przelotne opady' : 'Rain showers', '🌦️'],
+    'lightsleet': [isPL ? 'Deszcz ze śniegiem' : 'Light sleet', '🌨️'],
+    'sleet': [isPL ? 'Deszcz ze śniegiem' : 'Sleet', '🌨️'],
+    'lightsnow': [isPL ? 'Słaby śnieg' : 'Light snow', '🌨️'],
+    'snow': [isPL ? 'Śnieg' : 'Snow', '❄️'],
+    'heavysnow': [isPL ? 'Intensywny śnieg' : 'Heavy snow', '❄️'],
+    'snowshowers': [isPL ? 'Przelotny śnieg' : 'Snow showers', '🌨️']
+  };
+  if (base.indexOf('thunder') !== -1) return [isPL ? 'Burza' : 'Thunderstorm', '⛈️'];
+  return map[base] || [UI.fallbackDesc, '⛅'];
+}
+
 function updateClock() {
   const now = new Date();
   document.getElementById('clock').textContent = now.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
@@ -157,7 +182,6 @@ function updateClock() {
 }
 setInterval(updateClock, 1000);
 updateClock();
-
 async function getLocation() {
   const params = new URLSearchParams(window.location.search);
   const manualCity = params.get('city');
@@ -174,7 +198,6 @@ async function getLocation() {
     return { lat: 52.2297, lon: 21.0122, city: manualCity };
   }
 
-  // Źródło lokalizacji 1: GeoJS (bez limitów, rozbity URL)
   try {
     const r1 = await fetch('https://' + 'get.geojs.io' + '/v1/ip/geo.json');
     if (r1.ok) {
@@ -185,7 +208,6 @@ async function getLocation() {
     }
   } catch (e) {}
 
-  // Źródło lokalizacji 2: ipwho.is
   try {
     const r2 = await fetch('https://' + 'ipwho.is' + '/');
     if (r2.ok) {
@@ -222,38 +244,10 @@ function renderCards(curTemp, curApparent, curWind, curHumidity, curPressure, cu
     forecastEl.appendChild(card);
   });
 }
-
-async function loadWeather() {
-function parseMetSymbol(code) {
-  if (!code) return [UI.fallbackDesc, '⛅'];
-  const base = code.split('_').shift();
-  const map = {
-    'clearsky': [isPL ? 'Bezchmurnie' : 'Clear sky', '☀️'],
-    'fair': [isPL ? 'Przeważnie słonecznie' : 'Fair', '🌤️'],
-    'partlycloudy': [isPL ? 'Częściowe zachmurzenie' : 'Partly cloudy', '⛅'],
-    'cloudy': [isPL ? 'Pochmurno' : 'Cloudy', '☁️'],
-    'fog': [isPL ? 'Mgła' : 'Fog', '🌫️'],
-    'lightrain': [isPL ? 'Słaby deszcz' : 'Light rain', '🌦️'],
-    'rain': [isPL ? 'Deszcz' : 'Rain', '🌧️'],
-    'heavyrain': [isPL ? 'Silny deszcz' : 'Heavy rain', '🌧️'],
-    'lightrainshowers': [isPL ? 'Przelotny deszcz' : 'Light rain showers', '🌦️'],
-    'rainshowers': [isPL ? 'Przelotne opady' : 'Rain showers', '🌦️'],
-    'lightsleet': [isPL ? 'Deszcz ze śniegiem' : 'Light sleet', '🌨️'],
-    'sleet': [isPL ? 'Deszcz ze śniegiem' : 'Sleet', '🌨️'],
-    'lightsnow': [isPL ? 'Słaby śnieg' : 'Light snow', '🌨️'],
-    'snow': [isPL ? 'Śnieg' : 'Snow', '❄️'],
-    'heavysnow': [isPL ? 'Intensywny śnieg' : 'Heavy snow', '❄️'],
-    'snowshowers': [isPL ? 'Przelotny śnieg' : 'Snow showers', '🌨️']
-  };
-  if (base.indexOf('thunder') !== -1) return [isPL ? 'Burza' : 'Thunderstorm', '⛈️'];
-  return map[base] || [UI.fallbackDesc, '⛅'];
-}
-
 async function loadWeather() {
   const loc = await getLocation();
   document.getElementById('city').textContent = loc.city;
 
-  // Źródło 1: Open-Meteo
   try {
     const base1 = 'https://' + '://open-meteo.com' + '/v1/forecast';
     const query1 = '?latitude=' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=6';
@@ -280,7 +274,6 @@ async function loadWeather() {
     return;
   } catch (e1) {}
 
-  // Źródło 2: Norweski Instytut Meteorologiczny (Met.no z pełnymi ikonami i opisami)
   try {
     const base2 = 'https://' + 'api.met.no' + '/weatherapi/locationforecast/2.0/compact';
     const query2 = '?lat=' + loc.lat.toFixed(4) + '&lon=' + loc.lon.toFixed(4);
@@ -331,6 +324,7 @@ async function loadWeather() {
     document.getElementById('status').textContent = UI.error + ' (' + err.message + ')';
   }
 }
+
 loadWeather();
 </script>
 </body>
