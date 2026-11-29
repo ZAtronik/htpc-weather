@@ -162,10 +162,21 @@ async function getLocation() {
   const params = new URLSearchParams(window.location.search);
   const manualCity = params.get('city');
   if (manualCity) {
+    try {
+      const geoBase = 'https://' + '://open-meteo.com' + '/v1/search';
+      const gRes = await fetch(geoBase + '?name=' + encodeURIComponent(manualCity) + '&count=1&language=' + (isPL ? 'pl' : 'en'));
+      const gData = await gRes.json();
+      if (gData && gData.results && gData.results.length > 0) {
+        const first = gData.results.shift();
+        return { lat: first.latitude, lon: first.longitude, city: first.name };
+      }
+    } catch (e) {}
     return { lat: 52.2297, lon: 21.0122, city: manualCity };
   }
+
+  // Źródło lokalizacji 1: GeoJS (bez limitów, rozbity URL)
   try {
-    const r1 = await fetch('https://geojs.io');
+    const r1 = await fetch('https://' + 'get.geojs.io' + '/v1/ip/geo.json');
     if (r1.ok) {
       const d1 = await r1.json();
       if (d1 && d1.latitude && d1.longitude) {
@@ -173,6 +184,18 @@ async function getLocation() {
       }
     }
   } catch (e) {}
+
+  // Źródło lokalizacji 2: ipwho.is
+  try {
+    const r2 = await fetch('https://' + 'ipwho.is' + '/');
+    if (r2.ok) {
+      const d2 = await r2.json();
+      if (d2 && d2.success) {
+        return { lat: d2.latitude, lon: d2.longitude, city: d2.city || (isPL ? 'Warszawa' : 'Warsaw') };
+      }
+    }
+  } catch (e) {}
+
   return { lat: 52.2297, lon: 21.0122, city: isPL ? 'Warszawa' : 'Warsaw' };
 }
 
