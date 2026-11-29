@@ -125,29 +125,29 @@ document.getElementById('lbl-pressure').textContent = UI.pressure;
 
 const WMO = {
   0: [isPL ? 'Bezchmurnie' : 'Clear sky', '☀️'],
-  1: [isPL ? 'Przeważnie słonecznie' : 'Mainly clear', '🌤️'],
+  1: [isPL ? 'Przeważnie słonecznie' : 'Mainly clear', '⛅'],
   2: [isPL ? 'Częściowe zachmurzenie' : 'Partly cloudy', '⛅'],
   3: [isPL ? 'Pochmurno' : 'Overcast', '☁️'],
-  45: [isPL ? 'Mgła' : 'Fog', '🌫️'],
-  48: [isPL ? 'Mgła osadzająca szadź' : 'Rime fog', '🌫️'],
-  51: [isPL ? 'Lekka mżawka' : 'Light drizzle', '🌦️'],
-  53: [isPL ? 'Umiarkowana mżawka' : 'Moderate drizzle', '🌦️'],
-  55: [isPL ? 'Gęsta mżawka' : 'Dense drizzle', '🌧️'],
-  61: [isPL ? 'Słaby deszcz' : 'Slight rain', '🌦️'],
-  63: [isPL ? 'Umiarkowany deszcz' : 'Moderate rain', '🌧️'],
-  65: [isPL ? 'Silny deszcz' : 'Heavy rain', '🌧️'],
-  71: [isPL ? 'Słaby śnieg' : 'Slight snow', '🌨️'],
+  45: [isPL ? 'Mgła' : 'Fog', '☁️'],
+  48: [isPL ? 'Mgła osadzająca szadź' : 'Rime fog', '☁️'],
+  51: [isPL ? 'Lekka mżawka' : 'Light drizzle', '☔'],
+  53: [isPL ? 'Umiarkowana mżawka' : 'Moderate drizzle', '☔'],
+  55: [isPL ? 'Gęsta mżawka' : 'Dense drizzle', '☔'],
+  61: [isPL ? 'Słaby deszcz' : 'Slight rain', '☔'],
+  63: [isPL ? 'Umiarkowany deszcz' : 'Moderate rain', '☔'],
+  65: [isPL ? 'Silny deszcz' : 'Heavy rain', '☔'],
+  71: [isPL ? 'Słaby śnieg' : 'Slight snow', '❄️'],
   73: [isPL ? 'Umiarkowany śnieg' : 'Moderate snow', '❄️'],
   75: [isPL ? 'Intensywny śnieg' : 'Heavy snow', '❄️'],
   77: [isPL ? 'Ziarna śnieżne' : 'Snow grains', '❄️'],
-  80: [isPL ? 'Przelotny deszcz' : 'Slight rain showers', '🌦️'],
-  81: [isPL ? 'Przelotne opady' : 'Moderate rain showers', '🌧️'],
-  82: [isPL ? 'Ulewny deszcz' : 'Violent rain showers', '⛈️'],
-  85: [isPL ? 'Przelotny śnieg' : 'Slight snow showers', '🌨️'],
+  80: [isPL ? 'Przelotny deszcz' : 'Slight rain showers', '☔'],
+  81: [isPL ? 'Przelotne opady' : 'Moderate rain showers', '☔'],
+  82: [isPL ? 'Ulewny deszcz' : 'Violent rain showers', '⚡'],
+  85: [isPL ? 'Przelotny śnieg' : 'Slight snow showers', '❄️'],
   86: [isPL ? 'Śnieżyca' : 'Heavy snow showers', '❄️'],
-  95: [isPL ? 'Burza' : 'Thunderstorm', '⛈️'],
-  96: [isPL ? 'Burza z gradem' : 'Thunderstorm with hail', '⛈️'],
-  99: [isPL ? 'Silna burza z gradem' : 'Heavy thunderstorm', '⛈️']
+  95: [isPL ? 'Burza' : 'Thunderstorm', '⚡'],
+  96: [isPL ? 'Burza z gradem' : 'Thunderstorm with hail', '⚡'],
+  99: [isPL ? 'Silna burza z gradem' : 'Heavy thunderstorm', '⚡']
 };
 
 function parseMetSymbol(code) {
@@ -155,23 +155,23 @@ function parseMetSymbol(code) {
   const base = code.split('_').shift();
   const map = {
     'clearsky': [isPL ? 'Bezchmurnie' : 'Clear sky', '☀️'],
-    'fair': [isPL ? 'Przeważnie słonecznie' : 'Fair', '🌤️'],
+    'fair': [isPL ? 'Przeważnie słonecznie' : 'Fair', '⛅'],
     'partlycloudy': [isPL ? 'Częściowe zachmurzenie' : 'Partly cloudy', '⛅'],
     'cloudy': [isPL ? 'Pochmurno' : 'Cloudy', '☁️'],
-    'fog': [isPL ? 'Mgła' : 'Fog', '🌫️'],
-    'lightrain': [isPL ? 'Słaby deszcz' : 'Light rain', '🌦️'],
-    'rain': [isPL ? 'Deszcz' : 'Rain', '🌧️'],
-    'heavyrain': [isPL ? 'Silny deszcz' : 'Heavy rain', '🌧️'],
-    'lightrainshowers': [isPL ? 'Przelotny deszcz' : 'Light rain showers', '🌦️'],
-    'rainshowers': [isPL ? 'Przelotne opady' : 'Rain showers', '🌦️'],
-    'lightsleet': [isPL ? 'Deszcz ze śniegiem' : 'Light sleet', '🌨️'],
-    'sleet': [isPL ? 'Deszcz ze śniegiem' : 'Sleet', '🌨️'],
-    'lightsnow': [isPL ? 'Słaby śnieg' : 'Light snow', '🌨️'],
+    'fog': [isPL ? 'Mgła' : 'Fog', '☁️'],
+    'lightrain': [isPL ? 'Słaby deszcz' : 'Light rain', '☔'],
+    'rain': [isPL ? 'Deszcz' : 'Rain', '☔'],
+    'heavyrain': [isPL ? 'Silny deszcz' : 'Heavy rain', '☔'],
+    'lightrainshowers': [isPL ? 'Przelotny deszcz' : 'Light rain showers', '☔'],
+    'rainshowers': [isPL ? 'Przelotne opady' : 'Rain showers', '☔'],
+    'lightsleet': [isPL ? 'Deszcz ze śniegiem' : 'Light sleet', '❄️'],
+    'sleet': [isPL ? 'Deszcz ze śniegiem' : 'Sleet', '❄️'],
+    'lightsnow': [isPL ? 'Słaby śnieg' : 'Light snow', '❄️'],
     'snow': [isPL ? 'Śnieg' : 'Snow', '❄️'],
     'heavysnow': [isPL ? 'Intensywny śnieg' : 'Heavy snow', '❄️'],
-    'snowshowers': [isPL ? 'Przelotny śnieg' : 'Snow showers', '🌨️']
+    'snowshowers': [isPL ? 'Przelotny śnieg' : 'Snow showers', '❄️']
   };
-  if (base.indexOf('thunder') !== -1) return [isPL ? 'Burza' : 'Thunderstorm', '⛈️'];
+  if (base.indexOf('thunder') !== -1) return [isPL ? 'Burza' : 'Thunderstorm', '⚡'];
   return map[base] || [UI.fallbackDesc, '⛅'];
 }
 
