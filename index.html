@@ -322,45 +322,7 @@ async function loadWeather() {
   const loc = await getLocation();
   document.getElementById('city').textContent = loc.city;
 
-  try {
-    const base1 = 'https://' + '://open-meteo.com' + '/v1/forecast';
-    const query1 = '?latitude=' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=6';
-    const res = await fetch(base1 + query1);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    const cur = data.current;
-    const [desc, icon] = WMO[cur.weather_code] || [UI.fallbackDesc, '⛅'];
-
-    // Dzień 0 = DZISIAJ
-    const tDate = new Date(data.daily.time.slice(0, 1).pop() + 'T12:00:00');
-    const tCode = data.daily.weather_code.slice(0, 1).pop();
-    const [tDesc, tIcon] = WMO[tCode] || [UI.fallbackDesc, '⛅'];
-    const todayObj = {
-      name: tDate.toLocaleDateString(LOCALE, { weekday: 'long' }),
-      icon: tIcon,
-      max: data.daily.temperature_2m_max.slice(0, 1).pop(),
-      min: data.daily.temperature_2m_min.slice(0, 1).pop(),
-      desc: tDesc
-    };
-
-    const days = [];
-    for (let i = 1; i <= 5; i++) {
-      const dateObj = new Date(data.daily.time.slice(i, i + 1).pop() + 'T12:00:00');
-      const wCode = data.daily.weather_code.slice(i, i + 1).pop();
-      const [dDesc, dIcon] = WMO[wCode] || [UI.fallbackDesc, '⛅'];
-      days.push({
-        name: dateObj.toLocaleDateString(LOCALE, { weekday: 'long' }),
-        icon: dIcon,
-        max: data.daily.temperature_2m_max.slice(i, i + 1).pop(),
-        min: data.daily.temperature_2m_min.slice(i, i + 1).pop(),
-        desc: dDesc
-      });
-    }
-    renderCards(cur.temperature_2m, cur.apparent_temperature, cur.wind_speed_10m, cur.relative_humidity_2m, cur.surface_pressure, desc, icon, todayObj, days);
-    return;
-  } catch (e1) {}
-
-  try {
+    try {
     const base2 = 'https://' + 'api.met.no' + '/weatherapi/locationforecast/2.0/compact';
     const query2 = '?lat=' + loc.lat.toFixed(4) + '&lon=' + loc.lon.toFixed(4);
     const mRes = await fetch(base2 + query2);
@@ -372,19 +334,33 @@ async function loadWeather() {
     const nowSym = firstItem.data.next_1_hours ? firstItem.data.next_1_hours.summary.symbol_code : '';
     const [nowDesc, nowIcon] = parseMetSymbol(nowSym);
 
+    // Wyznaczamy dokładną dzisiejszą datę lokalną w formacie YYYY-MM-DD
+    const nowLocal = new Date();
+    const yyyy = nowLocal.getFullYear();
+    const mm = ('0' + (nowLocal.getMonth() + 1)).slice(-2);
+    const dd = ('0' + nowLocal.getDate()).slice(-2);
+    const todayStr = yyyy + '-' + mm + '-' + dd;
+
     const daysMap = {};
     series.forEach(function(item) {
-      const dayKey = item.time.slice(0, 10);
+      // Konwertujemy czas UTC z met.no na datę lokalną użytkownika
+      const localDt = new Date(item.time);
+      const lY = localDt.getFullYear();
+      const lM = ('0' + (localDt.getMonth() + 1)).slice(-2);
+      const lD = ('0' + localDt.getDate()).slice(-2);
+      const dayKey = lY + '-' + lM + '-' + lD;
+
       const t = item.data.instant.details.air_temperature;
       const sym = item.data.next_6_hours ? item.data.next_6_hours.summary.symbol_code : (item.data.next_1_hours ? item.data.next_1_hours.summary.symbol_code : '');
       if (!daysMap[dayKey]) daysMap[dayKey] = { min: t, max: t, sym: sym };
       if (t < daysMap[dayKey].min) daysMap[dayKey].min = t;
       if (t > daysMap[dayKey].max) daysMap[dayKey].max = t;
-      if (item.time.indexOf('T12:') !== -1 && sym) daysMap[dayKey].sym = sym;
+      if (localDt.getHours() >= 11 && localDt.getHours() <= 14 && sym) daysMap[dayKey].sym = sym;
     });
 
-    const allKeys = Object.keys(daysMap);
-    const todayKey = allKeys.slice(0, 1).pop();
+    // Kafelek "Dzisiaj" bierze dane dokładnie dla todayStr (lub pierwszy dostępny dzień >= todayStr)
+    const validKeys = Object.keys(daysMap).filter(function(k) { return k >= todayStr; });
+    const todayKey = validKeys.slice(0, 1).pop();
     const tdDt = new Date(todayKey + 'T12:00:00');
     const [tdDesc, tdIcon] = parseMetSymbol(daysMap[todayKey].sym);
     const todayObj = {
@@ -395,8 +371,9 @@ async function loadWeather() {
       desc: tdDesc
     };
 
-    const dayKeys = allKeys.slice(1, 6);
-    const days = dayKeys.map(function(k) {
+    // Kolejne dni biorą wyłącznie daty ściśle większe niż todayKey (brak duplikacji dnia!)
+    const futureKeys = validKeys.filter(function(k) { return k > todayKey; }).slice(0, 5);
+    const days = futureKeys.map(function(k) {
       const dt = new Date(k + 'T12:00:00');
       const [dDesc, dIcon] = parseMetSymbol(daysMap[k].sym);
       return {
@@ -422,6 +399,7 @@ async function loadWeather() {
   } catch (err) {
     document.getElementById('status').textContent = UI.error + ' (' + err.message + ')';
   }
+
 }
 
 loadWeather();
